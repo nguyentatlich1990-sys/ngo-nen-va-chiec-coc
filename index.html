@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mô phỏng: Sự cháy cần Oxygen</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Tối ưu cho cảm ứng */
+        button {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom Animations */
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 0.6; }
+            100% { transform: translateY(-150px) scale(2); opacity: 0; }
+        }
+        
+        @keyframes glow {
+            from { box-shadow: 0 0 2px orange; }
+            to { box-shadow: 0 0 8px red; }
+        }
+
+        @keyframes pulse-flame {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        /* Animation mới: Hạt bị hút vào ngọn lửa */
+        @keyframes consume-particle {
+            0% { 
+                opacity: 0.8;
+                transform: scale(1) translate(0, 0);
+            }
+            100% { 
+                opacity: 0;
+                top: 80% !important; 
+                left: 50% !important;
+                transform: scale(0.2) translate(-50%, -50%);
+            }
+        }
+
+        .animate-floatUp {
+            animation: floatUp 2s ease-out forwards;
+        }
+
+        .animate-glow {
+            animation: glow 1s infinite alternate;
+        }
+
+        .particle-consumed {
+            animation: consume-particle 0.6s ease-in forwards !important;
+            pointer-events: none;
+        }
+
+        .transition-height-width {
+            transition: width 0.3s linear, height 0.3s linear, transform 0.3s ease-out, opacity 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 font-sans text-slate-100 overflow-x-hidden flex flex-col items-center justify-start py-4 px-3 md:p-6 w-full min-h-screen">
+
+    <!-- Header -->
+    <header class="mb-4 text-center z-10 w-full max-w-xl mx-auto flex-none">
+        <h1 class="text-xl md:text-3xl font-bold text-blue-300 mb-1 drop-shadow-md">Thí nghiệm: Sự cháy cần Oxygen</h1>
+        <p class="text-slate-400 text-xs md:text-base">Quan sát các chấm xanh (Oxygen) bị mất đi khi cháy</p>
+    </header>
+
+    <!-- 
+        SỬA LỖI DISPLAY: 
+        Dùng flex-col cho mobile (Sim trên, Control dưới).
+        Dùng lg:flex-row-reverse cho Desktop (Control trái, Sim phải).
+        Đưa Simulation Area lên đầu DOM để ưu tiên hiển thị.
+    -->
+    <div class="flex flex-col lg:flex-row-reverse gap-4 w-full max-w-6xl flex-grow">
+        
+        <!-- 1. Simulation Area (Đưa lên đầu để hiện trước trên mobile) -->
+        <div class="flex-[2] relative h-[350px] md:h-[600px] w-full rounded-xl overflow-hidden shadow-2xl bg-[#1a1a2e] border border-slate-700 select-none touch-none shrink-0">
+            
+            <!-- Background Ambient Light -->
+            <div id="ambient-light"
+                class="absolute inset-0 transition-opacity duration-1000 pointer-events-none z-0"
+                style="background: radial-gradient(circle at 50% 70%, rgba(255, 160, 50, 0.2) 0%, rgba(20, 20, 30, 0.8) 60%, rgba(0,0,0,0.9) 100%);">
+            </div>
+
+            <div class="absolute top-2 right-2 z-10">
+                <span class="bg-black/60 backdrop-blur text-blue-200 text-[10px] px-2 py-1 rounded-full border border-blue-500/30">
+                    Mô phỏng
+                </span>
+            </div>
+
+            <!-- Table Surface -->
+            <div class="absolute bottom-0 w-full h-1/4 bg-[#3d2b1f] border-t-[4px] border-[#2a1d15] shadow-2xl z-0">
+                 <div class="w-full h-full opacity-10" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, #000 10px, #000 12px)"></div>
+                 <!-- Candle Shadow -->
+                 <div id="candle-shadow" class="absolute top-[-5px] left-1/2 -translate-x-1/2 w-40 h-12 bg-orange-900/40 rounded-[100%] blur-lg animate-pulse opacity-0 transition-opacity duration-500"></div>
+            </div>
+
+            <!-- Main Stage -->
+            <div class="absolute bottom-[15%] left-1/2 transform -translate-x-1/2 w-full h-full flex justify-center items-end pb-4 z-10">
+                
+                <!-- CANDLE -->
+                <div class="relative flex flex-col items-center z-10 scale-75 md:scale-100 origin-bottom">
+                    
+                    <!-- Flame & Smoke Container -->
+                    <div class="relative mb-[-4px]">
+                        <!-- Flame -->
+                        <div id="flame-container" 
+                             class="w-8 h-12 transition-all duration-300 ease-out origin-bottom opacity-0 transform scale-0"
+                             style="filter: blur(1px);">
+                            <!-- Core -->
+                            <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-3 h-6 bg-blue-100 rounded-full blur-[1px] animate-[pulse_0.1s_ease-in-out_infinite]"></div>
+                            <!-- Middle -->
+                            <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-10 bg-yellow-300 rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%] mix-blend-screen animate-[pulse_0.2s_ease-in-out_infinite]"></div>
+                            <!-- Glow -->
+                            <div class="absolute bottom-[-10px] left-1/2 -translate-x-1/2 w-16 h-20 bg-orange-500/40 rounded-full blur-xl"></div>
+                        </div>
+
+                        <!-- Smoke Container -->
+                        <div id="smoke-container" class="absolute bottom-4 left-1/2 w-0 h-0"></div>
+                    </div>
+
+                    <!-- Wick -->
+                    <div id="wick" class="w-[3px] h-3 bg-slate-800 mb-[-2px] rounded-t-sm relative">
+                        <div id="wick-hot" class="absolute top-0 left-0 w-full h-[2px] bg-red-500 animate-pulse opacity-0"></div>
+                    </div>
+                    
+                    <!-- Wax Body -->
+                    <div class="w-16 h-32 bg-gradient-to-r from-red-100 via-red-200 to-red-100 rounded-lg border-x border-red-300/50 shadow-inner relative overflow-hidden">
+                        <div class="absolute top-0 w-full h-4 bg-gradient-to-b from-white/80 to-transparent blur-[2px]"></div>
+                        <div id="wax-drips" class="opacity-0 transition-opacity duration-1000">
+                             <div class="absolute top-2 left-3 w-1 h-12 bg-white/40 rounded-full blur-[1px]"></div>
+                             <div class="absolute top-2 right-4 w-1.5 h-8 bg-white/30 rounded-full blur-[1px]"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Holder -->
+                    <div class="w-24 h-4 bg-gradient-to-r from-gray-300 via-gray-100 to-gray-300 rounded-full mt-[-2px] shadow-lg border border-gray-400"></div>
+                </div>
+
+                <!-- GLASS CUP -->
+                <div id="glass-cup" 
+                     class="absolute z-20 transition-all duration-1000 cubic-bezier(0.4, 0, 0.2, 1) pointer-events-none origin-bottom scale-90 md:scale-100"
+                     style="bottom: 70%;">
+                    <div class="relative">
+                        <!-- Glass Body -->
+                        <div class="w-48 h-64 md:w-64 md:h-80 relative transition-all duration-300">
+                            <!-- Glass styling container -->
+                            <div class="absolute inset-0 bg-blue-100/10 border-x-[3px] border-t-[4px] border-white/20 rounded-t-[60px] backdrop-blur-[1px] shadow-[0_0_30px_rgba(255,255,255,0.1)] overflow-hidden">
+                                
+                                <!-- Reflections -->
+                                <div class="absolute top-0 left-4 w-6 h-full bg-gradient-to-b from-white/30 to-transparent skew-x-[-5deg] blur-[2px]"></div>
+                                <div class="absolute top-0 right-8 w-2 h-2/3 bg-gradient-to-b from-white/20 to-transparent skew-x-[5deg] blur-[1px]"></div>
+
+                                <!-- OXYGEN PARTICLES CONTAINER -->
+                                <div id="particles-container" class="absolute inset-0 overflow-hidden">
+                                    <!-- Particles injected via JS -->
+                                </div>
+
+                                <!-- Fogging effect -->
+                                <div id="fog-effect" class="absolute inset-0 bg-gray-200/10 transition-opacity duration-2000 opacity-0"></div>
+                            </div>
+
+                            <!-- Glass Rim -->
+                            <div class="absolute bottom-[-10px] left-0 w-full h-6 bg-blue-100/20 border border-white/30 rounded-[50%] blur-[1px]"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- 2. Controls Panel (Để sau Sim trên DOM) -->
+        <div class="flex-1 bg-white/10 backdrop-blur-md p-4 rounded-xl shadow-xl border border-white/10 h-fit shrink-0">
+            
+            <!-- Oxygen Meter -->
+            <div class="mb-4">
+                <h2 class="text-base md:text-xl font-semibold mb-2 flex items-center gap-2 text-blue-200">
+                    <i data-lucide="wind" class="w-5 h-5"></i>
+                    Chỉ số Oxygen
+                </h2>
+                
+                <div class="relative pt-2 pb-1">
+                    <div class="flex justify-between text-xs md:text-sm font-medium mb-1 text-slate-300">
+                        <span>0%</span>
+                        <span>100%</span>
+                    </div>
+                    <div class="w-full bg-slate-700 rounded-full h-5 overflow-hidden border border-slate-600">
+                        <div id="oxygen-bar"
+                            class="h-full transition-all duration-300 ease-linear shadow-[0_0_15px_rgba(59,130,246,0.6)] bg-gradient-to-r from-blue-600 to-cyan-400" 
+                            style="width: 100%"></div>
+                    </div>
+                    <div id="oxygen-text" class="mt-1 text-right font-mono text-lg md:text-2xl text-cyan-300">100%</div>
+                </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                <button id="btn-toggle-light"
+                    class="group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-slate-700 hover:bg-slate-600 active:scale-95 active:bg-slate-500">
+                    <i data-lucide="flame" class="w-6 h-6 text-slate-400" id="icon-flame"></i>
+                    <span id="text-toggle-light" class="text-sm md:text-lg">Thắp Nến</span>
+                </button>
+
+                <button id="btn-toggle-cup"
+                    class="group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-cyan-700 hover:bg-cyan-600 active:scale-95 active:bg-cyan-500">
+                    <i data-lucide="rotate-ccw" class="w-6 h-6 transition-transform duration-500" id="icon-cup"></i>
+                    <span id="text-toggle-cup" class="text-sm md:text-lg">Úp Cốc</span>
+                </button>
+
+                <button id="btn-reset"
+                    class="col-span-2 lg:col-span-1 mt-1 py-3 text-slate-400 hover:text-white text-xs md:text-sm bg-slate-800/50 rounded-lg hover:bg-slate-800 active:bg-slate-700 transition-colors">
+                    Làm lại (Reset)
+                </button>
+            </div>
+
+            <!-- Explanation -->
+            <div class="mt-4 p-3 bg-yellow-900/30 rounded-lg border border-yellow-700/50 text-yellow-100/90 text-sm leading-relaxed hidden md:block">
+                <h3 class="font-bold text-yellow-400 flex items-center gap-2 mb-2 text-sm">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    Quan sát gì?
+                </h3>
+                <ul class="space-y-1 text-xs">
+                    <li class="flex gap-2">
+                        <span class="text-blue-400 font-bold">•</span>
+                        <span>Hạt xanh: Phân tử Oxygen.</span>
+                    </li>
+                    <li class="flex gap-2">
+                        <span class="text-blue-400 font-bold">•</span>
+                        <span>Úp cốc: Oxygen bị cô lập.</span>
+                    </li>
+                    <li class="flex gap-2">
+                        <span class="text-blue-400 font-bold">•</span>
+                        <span>Cháy: Nến "ăn" hạt xanh -> Hết xanh -> Tắt.</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MAIN SCRIPT -->
+    <script>
+        // --- CONSTANTS & STATE ---
+        const BURN_RATE = 0.8;
+        const RECOVERY_RATE = 5;
+        const PARTICLE_COUNT = 60; 
+        
+        let state = {
+            isLit: false,
+            hasCup: false,
+            oxygenLevel: 100,
+            simLoop: null,
+            particlesState: [] 
+        };
+
+        // --- DOM ELEMENTS ---
+        const dom = {
+            btnLight: document.getElementById('btn-toggle-light'),
+            textLight: document.getElementById('text-toggle-light'),
+            iconFlame: document.getElementById('icon-flame'),
+            btnCup: document.getElementById('btn-toggle-cup'),
+            textCup: document.getElementById('text-toggle-cup'),
+            iconCup: document.getElementById('icon-cup'),
+            btnReset: document.getElementById('btn-reset'),
+            oxygenBar: document.getElementById('oxygen-bar'),
+            oxygenText: document.getElementById('oxygen-text'),
+            
+            flameContainer: document.getElementById('flame-container'),
+            smokeContainer: document.getElementById('smoke-container'),
+            wickHot: document.getElementById('wick-hot'),
+            wick: document.getElementById('wick'),
+            waxDrips: document.getElementById('wax-drips'),
+            candleShadow: document.getElementById('candle-shadow'),
+            ambientLight: document.getElementById('ambient-light'),
+            
+            glassCup: document.getElementById('glass-cup'),
+            particlesContainer: document.getElementById('particles-container'),
+            fogEffect: document.getElementById('fog-effect')
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+            createParticles();
+            
+            if (state.simLoop) clearInterval(state.simLoop);
+            state.simLoop = setInterval(updateSimulation, 50);
+
+            dom.btnLight.addEventListener('click', toggleLight);
+            dom.btnCup.addEventListener('click', toggleCup);
+            dom.btnReset.addEventListener('click', resetExperiment);
+        }
+
+        // --- PARTICLE SYSTEM ---
+        function createParticles() {
+            dom.particlesContainer.innerHTML = '';
+            state.particlesState = []; 
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = document.createElement('div');
+                const top = Math.random() * 80 + 10; 
+                const left = Math.random() * 80 + 10;
+                
+                p.className = `absolute w-1.5 h-1.5 rounded-full transition-all duration-500 ease-in-out bg-blue-300 shadow-[0_0_3px_rgba(59,130,246,0.5)]`;
+                p.style.top = `${top}%`;
+                p.style.left = `${left}%`;
+                p.id = `particle-${i}`;
+                p.style.animation = `pulse-flame ${3 + Math.random()}s infinite alternate`;
+                
+                dom.particlesContainer.appendChild(p);
+                state.particlesState.push({ consumed: false });
+            }
+        }
+
+        function updateParticlesVisuals() {
+            const targetVisibleCount = Math.floor((state.oxygenLevel / 100) * PARTICLE_COUNT);
+            let currentVisibleCount = state.particlesState.filter(p => !p.consumed).length;
+
+            if (state.isLit && state.hasCup && currentVisibleCount > targetVisibleCount) {
+                let particlesToConsume = currentVisibleCount - targetVisibleCount;
+                let availableIndices = state.particlesState
+                    .map((p, idx) => !p.consumed ? idx : -1)
+                    .filter(idx => idx !== -1);
+
+                for (let i = 0; i < particlesToConsume && availableIndices.length > 0; i++) {
+                    const randomIndex = Math.floor(Math.random() * availableIndices.length);
+                    const particleIndex = availableIndices[randomIndex];
+                    
+                    state.particlesState[particleIndex].consumed = true;
+                    availableIndices.splice(randomIndex, 1);
+
+                    const p = document.getElementById(`particle-${particleIndex}`);
+                    if (p) {
+                        p.style.animation = 'none';
+                        void p.offsetWidth; 
+                        p.classList.add('particle-consumed');
+                    }
+                }
+            }
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = document.getElementById(`particle-${i}`);
+                if (p && !state.particlesState[i].consumed) {
+                    if (!p.classList.contains('particle-consumed')) {
+                         p.style.opacity = '0.7';
+                         p.style.transform = `scale(1)`;
+                         p.classList.remove('bg-blue-400');
+                         p.classList.add(state.hasCup ? 'bg-blue-400' : 'bg-blue-300');
+                    }
+                } else if (p && !p.classList.contains('particle-consumed')) {
+                    p.style.opacity = '0';
+                }
+            }
+        }
+
+        // --- SMOKE SYSTEM ---
+        function createSmoke() {
+            for (let i = 0; i < 15; i++) {
+                const s = document.createElement('div');
+                const leftPos = 50 + (Math.random() * 20 - 10);
+                s.className = 'absolute bottom-4 left-1/2 w-3 h-3 bg-gray-400 rounded-full blur-sm opacity-0 animate-floatUp';
+                s.style.left = `${leftPos}%`;
+                s.style.animationDelay = `${i * 100}ms`;
+                dom.smokeContainer.appendChild(s);
+                setTimeout(() => { if(s.parentNode) s.parentNode.removeChild(s); }, 3000);
+            }
+        }
+
+        // --- LOGIC LOOP ---
+        function updateSimulation() {
+            let prevOx = state.oxygenLevel;
+            let newOx = prevOx;
+
+            if (state.hasCup && state.isLit) {
+                newOx = Math.max(0, prevOx - BURN_RATE);
+            } else if (!state.hasCup) {
+                newOx = Math.min(100, prevOx + RECOVERY_RATE);
+            }
+
+            if (newOx <= 0 && state.isLit) {
+                state.isLit = false;
+                createSmoke();
+                updateUIState();
+            }
+
+            state.oxygenLevel = newOx;
+            updateVisuals();
+        }
+
+        // --- ACTIONS ---
+        function toggleLight() {
+            if (state.oxygenLevel > 0) {
+                state.isLit = !state.isLit;
+                if (state.isLit) dom.smokeContainer.innerHTML = '';
+                updateUIState();
+            }
+        }
+
+        function toggleCup() {
+            state.hasCup = !state.hasCup;
+            updateUIState();
+        }
+
+        function resetExperiment() {
+            state.isLit = false;
+            state.hasCup = false;
+            state.oxygenLevel = 100;
+            dom.smokeContainer.innerHTML = '';
+            createParticles();
+            updateUIState();
+        }
+
+        // --- UI UPDATERS ---
+        function updateUIState() {
+            if (state.isLit) {
+                dom.btnLight.className = "group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-gradient-to-r from-orange-500 to-red-600 hover:shadow-[0_0_20px_rgba(255,100,0,0.5)] active:scale-95";
+                dom.textLight.innerText = "Dập Tắt";
+                dom.iconFlame.classList.add('animate-bounce', 'text-yellow-200');
+                dom.iconFlame.classList.remove('text-slate-400');
+            } else {
+                dom.btnLight.className = "group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-slate-700 hover:bg-slate-600 active:scale-95";
+                dom.textLight.innerText = "Thắp Nến";
+                dom.iconFlame.classList.remove('animate-bounce', 'text-yellow-200');
+                dom.iconFlame.classList.add('text-slate-400');
+                
+                if (state.oxygenLevel <= 0 && state.hasCup) {
+                    dom.btnLight.classList.add('opacity-50', 'cursor-not-allowed', 'grayscale');
+                    dom.btnLight.disabled = true;
+                } else {
+                    dom.btnLight.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale');
+                    dom.btnLight.disabled = false;
+                }
+            }
+
+            if (state.hasCup) {
+                dom.btnCup.className = "group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-blue-600 hover:bg-blue-500 ring-2 ring-blue-400/50 active:scale-95";
+                dom.textCup.innerText = "Nhấc Cốc";
+                dom.iconCup.classList.add('-rotate-180');
+            } else {
+                dom.btnCup.className = "group flex flex-col md:flex-row items-center justify-center gap-2 px-3 py-3 md:px-6 md:py-4 rounded-xl font-bold text-white transition-all shadow-lg border border-white/10 bg-cyan-700 hover:bg-cyan-600 active:scale-95";
+                dom.textCup.innerText = "Úp Cốc";
+                dom.iconCup.classList.remove('-rotate-180');
+            }
+        }
+
+        function updateVisuals() {
+            dom.oxygenBar.style.width = `${state.oxygenLevel}%`;
+            dom.oxygenText.innerText = `${state.oxygenLevel.toFixed(0)}%`;
+            
+            if (state.oxygenLevel > 30) {
+                dom.oxygenBar.className = `h-full transition-all duration-300 ease-linear shadow-[0_0_15px_rgba(59,130,246,0.6)] bg-gradient-to-r from-blue-600 to-cyan-400`;
+            } else {
+                dom.oxygenBar.className = `h-full transition-all duration-300 ease-linear shadow-[0_0_15px_rgba(255,0,0,0.6)] bg-gradient-to-r from-red-600 to-orange-500`;
+            }
+
+            const flameScale = state.isLit ? 0.6 + (state.oxygenLevel / 200) : 0;
+            const flameOpacity = state.isLit ? 0.6 + (state.oxygenLevel / 200) : 0;
+            dom.flameContainer.style.transform = `scale(${flameScale})`;
+            dom.flameContainer.style.opacity = flameOpacity;
+
+            const ambientIntensity = state.isLit ? 0.4 + (state.oxygenLevel / 200) : 0.2;
+            dom.ambientLight.style.background = `radial-gradient(circle at 50% 70%, rgba(255, 160, 50, ${ambientIntensity}) 0%, rgba(20, 20, 30, 0.8) 60%, rgba(0,0,0,0.9) 100%)`;
+
+            // Mobile-responsive: 10px khi úp, 70% khi nhấc
+            dom.glassCup.style.bottom = state.hasCup ? '10px' : '70%';
+
+            if (!state.isLit && state.hasCup && state.oxygenLevel < 50) {
+                dom.fogEffect.style.opacity = '1';
+            } else {
+                dom.fogEffect.style.opacity = '0';
+            }
+
+            updateParticlesVisuals();
+
+            if (!state.isLit && state.oxygenLevel <= 0 && state.hasCup) {
+                 dom.btnLight.disabled = true;
+                 dom.btnLight.classList.add('opacity-50', 'cursor-not-allowed', 'grayscale');
+            } else if (!state.isLit) {
+                 dom.btnLight.disabled = false;
+                 dom.btnLight.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
